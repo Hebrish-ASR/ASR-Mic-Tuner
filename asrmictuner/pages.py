@@ -560,6 +560,8 @@ class SettingsPage(QWidget):
         row.addStretch(1)
         dl.addLayout(row)
         root.addWidget(databox)
+        from .about import about_box
+        root.addWidget(about_box())
         root.addStretch(1)
 
     def _set(self, key, value):

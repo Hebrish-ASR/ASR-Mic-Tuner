@@ -517,6 +517,22 @@ opt-in in the tray menu and Settings. Existing installs keep whatever value is i
 `~/.config/asr-mic-tuner/settings.json`; the default only applies where the key is
 absent, so flip it there (or in the UI) on machines that already had it on.
 
+## v3.3 change (2026-11-29): Hebrish-family icon and About
+
+The app icon is now its own (`asrmictuner/data/asr-mic-tuner.svg`, hand-written): the Hebrish
+mark (accent-green `#0f6b5c` rounded square, paper serif H, path copied from
+`Hebrish-Mgmt/brand/logo/mark.svg`) with a paper microphone badge ringed in brand gold
+(`#c8901c`), so it reads as Hebrish's mic companion without being mistaken for Hebrish. The
+`.deb` installs it as `hicolor/scalable/apps/asr-mic-tuner.svg`; `asr-mic-tuner.desktop` and the
+autostart entry say `Icon=asr-mic-tuner`; the window icon falls back to the shipped copy when
+run from a checkout (`about.app_icon`). `qt6-svg-plugins` is now a dependency, because Qt loads
+both SVGs through it. About (`about.py`): a box at the bottom of Settings and "About ASR Mic
+Tuner…" in the tray menu, with the Hebrish mark, "ASR Mic Tuner — a Hebrish companion app",
+the version and links to hebrish.app and the source. The tray's level glyphs are unchanged
+(they must stay legible at 22 px). Family rule: hebrish.app/brand#family. An autostart entry
+written before v3.3 keeps `Icon=audio-input-microphone` until "Start at login" is toggled; it is
+`NoDisplay`, so nothing shows it.
+
 ## v3.2 change (2026-11-29): Hebrish companion, headless ASR Mic, CI releases
 
 The repository moved to `Hebrish-ASR/ASR-Mic-Tuner`; the app is branded a companion to

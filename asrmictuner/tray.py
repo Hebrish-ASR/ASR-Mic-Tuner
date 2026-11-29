@@ -302,7 +302,8 @@ class TrayController(QObject):
 
     def _build_menu(self):
         self.menu.clear()
-        self.menu.addAction(QIcon.fromTheme("audio-input-microphone"), "Open ASR Mic Tuner",
+        from .about import app_icon, show_about
+        self.menu.addAction(app_icon(), "Open ASR Mic Tuner",
                             lambda: self.ctl.show_window("monitor"))
         self.menu.addAction(QIcon.fromTheme("media-record"), "Measure room or voice…",
                             lambda: self.ctl.show_window("measure"))
@@ -356,6 +357,7 @@ class TrayController(QObject):
         self.login_action.setCheckable(True)
         self.login_action.setChecked(autostart.enabled())
         self.login_action.toggled.connect(autostart.set_enabled)
+        self.menu.addAction(QIcon.fromTheme("help-about"), "About ASR Mic Tuner…", show_about)
         self.menu.addAction(QIcon.fromTheme("application-exit"), "Quit", self.ctl.quit)
 
     def _sync_login(self):

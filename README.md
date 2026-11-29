@@ -1,8 +1,15 @@
+<p>
+  <img src="asrmictuner/data/asr-mic-tuner.svg" width="72" alt="ASR Mic Tuner icon">
+  <a href="https://hebrish.app"><img src="asrmictuner/data/hebrish-mark.svg" width="36" alt="Hebrish"></a>
+</p>
+
 # ASR Mic Tuner
+
+**ASR Mic Tuner — a Hebrish companion app** · [hebrish.app](https://hebrish.app)
 
 > *See what your microphone is really doing — tuned for dictation and speech recognition.*
 
-A companion app to [Hebrish](https://hebrish.app): it gives Hebrish (or any dictation app) a cleaner, noise-reduced input called **ASR Mic**.
+It gives Hebrish (or any dictation app) a cleaner, noise-reduced input called **ASR Mic**.
 
 **Write-up:** [The Linux mic slider lies: Mic Monitor shows the real gain](https://blog.danielrosehill.com/posts/linux-microphone-gain-dictation-mic-monitor-kaq5pj) (written before the rename to ASR Mic Tuner)
 
@@ -177,6 +184,7 @@ symlink a folder into your agent's skills directory (for Claude Code,
 | `~/.config/asr-mic-tuner/chains/*.json` | saved ASR chains (bindings are in each mic's profile file) |
 | `~/.config/asr-mic-tuner/asr-mic-chain.conf`, `asr-mic-state.json` | the PipeWire config ASR Mic is running, and what it is running |
 | `~/.local/share/asr-mic-tuner/plugins/` | RNNoise and DeepFilterNet, if you fetched them |
+| `asrmictuner/data/asr-mic-tuner.svg` | app icon (v3.3; installed as `/usr/share/icons/hicolor/scalable/apps/asr-mic-tuner.svg`), next to `hebrish-mark.svg` for the About box |
 | `~/.config/kwinrulesrc` group `asr-mic-tuner-tray-popup` | KWin rule that places the pop-up (see [`docs/kde-integration.md`](docs/kde-integration.md)) |
 
 ## Build

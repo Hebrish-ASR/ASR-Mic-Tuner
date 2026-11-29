@@ -14,11 +14,15 @@ ROOT="dist/${PKG}_${VERSION}_all"
 rm -rf "$ROOT"
 mkdir -p "$ROOT/DEBIAN" \
          "$ROOT/usr/bin" \
-         "$ROOT/usr/lib/$PKG/asrmictuner" \
+         "$ROOT/usr/lib/$PKG/asrmictuner/data" \
          "$ROOT/usr/share/applications" \
+         "$ROOT/usr/share/icons/hicolor/scalable/apps" \
          "$ROOT/usr/share/doc/$PKG"
 
 install -m 644 asrmictuner/*.py "$ROOT/usr/lib/$PKG/asrmictuner/"
+install -m 644 asrmictuner/data/*.svg "$ROOT/usr/lib/$PKG/asrmictuner/data/"
+# App icon (v3.3): the Hebrish mark with a microphone badge; Icon=asr-mic-tuner in the .desktop.
+install -m 644 asrmictuner/data/asr-mic-tuner.svg "$ROOT/usr/share/icons/hicolor/scalable/apps/"
 cat > "$ROOT/usr/bin/$PKG" <<'WRAPPER'
 #!/usr/bin/python3
 import sys
@@ -39,7 +43,7 @@ Architecture: all
 Conflicts: micscope, mic-monitor
 Replaces: micscope, mic-monitor
 Provides: micscope, mic-monitor
-Depends: python3, python3-pyqt6, python3-numpy, pulseaudio-utils, alsa-utils
+Depends: python3, python3-pyqt6, qt6-svg-plugins, python3-numpy, pulseaudio-utils, alsa-utils
 Recommends: sox, ffmpeg, pipewire-bin, libkf6config-bin, qdbus-qt6, libnotify-bin, swh-plugins, libspa-0.2-modules-extra
 Maintainer: Daniel Rosehill <public@danielrosehill.com>
 Homepage: https://github.com/Hebrish-ASR/ASR-Mic-Tuner

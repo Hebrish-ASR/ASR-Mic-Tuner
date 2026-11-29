@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 from PyQt6.QtCore import QTimer
-from PyQt6.QtGui import QGuiApplication, QIcon
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication
 
@@ -146,7 +146,8 @@ def run(start_in_tray=False):
     # Becomes the Wayland app id: Plasma matches it to asr-mic-tuner.desktop for the
     # icon and task grouping, and the KWin pop-up rule matches on it too.
     QGuiApplication.setDesktopFileName("asr-mic-tuner")
-    app.setWindowIcon(QIcon.fromTheme("audio-input-microphone"))
+    from .about import app_icon
+    app.setWindowIcon(app_icon())   # Hebrish-family icon (v3.3), asrmictuner/data/asr-mic-tuner.svg
     app.setQuitOnLastWindowClosed(False)
 
     QLocalServer.removeServer(SOCKET)
