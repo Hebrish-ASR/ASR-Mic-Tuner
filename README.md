@@ -99,13 +99,13 @@ From the Hebrish APT repository (updates arrive with `sudo apt upgrade`). The se
 asks which components to install (the Hebrish dictation app, ASR Mic Tuner, or both):
 
 ```bash
-curl -fsSL https://cdn.hebrish.app/apt/setup.sh | sudo sh
+curl -fsSL https://ppa.hebrish.app/setup.sh | sudo sh
 ```
 
 For ASR Mic Tuner alone:
 
 ```bash
-curl -fsSL https://cdn.hebrish.app/apt/setup.sh | sudo sh -s asr-mic-tuner
+curl -fsSL https://ppa.hebrish.app/setup.sh | sudo sh -s asr-mic-tuner
 ```
 
 If the repository is already set up on the machine:
