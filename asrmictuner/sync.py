@@ -36,7 +36,7 @@ DEFAULT_REPO_NAME = "asr-mic-tuner-profiles"
 
 README = """# ASR Mic Tuner profiles
 
-Synced by [ASR Mic Tuner](https://github.com/danielrosehill/ASR-Mic-Tuner): one file per
+Synced by [ASR Mic Tuner](https://github.com/Hebrish-ASR/ASR-Mic-Tuner): one file per
 microphone in `profiles/` (its identity, gain profiles per place, chain per port) and the
 saved effects chains in `chains/`. The app reads and writes these; edit them only when it
 is closed. Format: `docs/profiles.md` in the app's repository.

@@ -16,6 +16,34 @@ turn it on. Code: `asrmictuner/asrmic.py` (supervisor and unit) and
 `asrmictuner/engine.py` (the chain). The effects themselves are described in
 `docs/effects.md`.
 
+## Using it with Hebrish
+
+ASR Mic Tuner is a companion app to [Hebrish](https://hebrish.app), and works the same
+with any other dictation app. Create ASR Mic (above, or `asr-mic-tuner --asr-mic-on`),
+then in Hebrish open the tray icon → **Microphone** and pick **ASR Mic**. The raw mic
+stays the system default for everything else.
+
+## Command line (v3.2)
+
+For scripts, agents and companion apps; each prints one JSON object.
+
+- `asr-mic-tuner --asr-mic-on [--noise off|light|strong]`: create and enable ASR Mic,
+  as **Create ASR Mic** does; `--noise` sets the noise reduction first (light = RNNoise,
+  strong = DeepFilterNet). Prints `{"ok": true, "state": "starting", "message": "..."}`,
+  exit 0, or `"ok": false` and exit 1. If the chosen denoiser's plugin is not installed,
+  the message says so: ASR Mic then runs without it until you press **Get** in ASR Effects.
+- `asr-mic-tuner --asr-mic-off`: disable and remove it, same JSON.
+- `asr-mic-tuner --asr-mic-status`: `{"state": "off|paused|starting|active",
+  "source": "asr-mic-tuner.asr-mic", "noise_reduction": "off|light|strong",
+  "device": "<description of the mic feeding it, or null>"}`.
+
+The CLI writes `settings.json` atomically (temp file and rename, mode 0600). The
+supervisor reads the file every 3 s, so a new noise mode takes effect within seconds.
+A running window or tray keeps its settings in memory: since v3.2 it checks the file
+every 2 s, takes any key another process changed, and merges again before each of its
+own saves, so it never writes back the value the CLI just replaced. Before v3.2 the
+tray's next save of any setting overwrote outside changes.
+
 ## How it works
 
 - A systemd **user** unit, `~/.config/systemd/user/asr-mic-tuner-asr-mic.service`

@@ -64,7 +64,7 @@ def _post(url, payload, key, timeout=120):
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://github.com/danielrosehill/ASR-Mic-Tuner",
+            "HTTP-Referer": "https://github.com/Hebrish-ASR/ASR-Mic-Tuner",
             "X-Title": f"{APP} {VERSION}",
         },
         method="POST" if payload is not None else "GET",

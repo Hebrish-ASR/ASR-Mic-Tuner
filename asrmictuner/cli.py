@@ -329,6 +329,43 @@ def _add_reference(path, spec, place, name, notes):
     return 0
 
 
+# ---------------------------------------------------------------------------
+# ASR Mic, headless (v3.2): for scripts, agents and companion apps such as Hebrish
+# ---------------------------------------------------------------------------
+
+def _asr_mic_status():
+    from . import asrmic, store
+    from .core import ASR_MIC_NODE
+    info = asrmic.read_state()
+    return {"state": asrmic.state(), "source": ASR_MIC_NODE,
+            "noise_reduction": store.load_settings().get("noise_reduction", "off"),
+            "device": info.get("device_description")}
+
+
+def _asr_mic_switch(on, noise=None):
+    """--asr-mic-on / --asr-mic-off. Settings are written with store.save_settings
+    (atomic); a running tray merges the change in within 2 s (session.py)."""
+    from . import asrmic, engine, store
+    notes = []
+    if noise is not None:
+        settings = store.load_settings()
+        if settings.get("noise_reduction") != noise:
+            settings["noise_reduction"] = noise
+            store.save_settings(settings)
+        spec = next(m for m in engine.NOISE_MODES if m[0] == noise)
+        if spec[2]:
+            ready, missing = engine.backend_ready(engine.EFFECTS[spec[2]]["backend"])
+            if not ready:
+                notes.append(f"Noise reduction {noise!r} needs {missing.split(':')[0]}, which is not installed, "
+                             "so ASR Mic runs without it: open ASR Mic Tuner → ASR Effects and press Get.")
+    ok, message = asrmic.set_enabled(on)
+    if ok and on:
+        time.sleep(1.0)              # let the unit start; the supervisor reports within POLL_S
+    out = {"ok": bool(ok), "state": asrmic.state(), "message": " ".join([message] + notes)}
+    print(json.dumps(out))
+    return 0 if ok else 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog=APP,
@@ -383,7 +420,19 @@ def main(argv=None):
                         help="seconds to wait before --restore, to let wireplumber settle")
     parser.add_argument("--asr-mic", action="store_true",
                         help="run the ASR Mic effects chain supervisor (used by its user unit)")
+    am = parser.add_argument_group("ASR Mic, headless (v3.2, docs/asr-mic.md); print JSON")
+    am.add_argument("--asr-mic-on", action="store_true",
+                    help="create and enable the ASR Mic source (the user unit), like Create ASR Mic")
+    am.add_argument("--asr-mic-off", action="store_true", help="disable and remove the ASR Mic source")
+    am.add_argument("--asr-mic-status", action="store_true",
+                    help="state (off, paused, starting, active), source node, noise reduction, feeding mic")
+    from .engine import NOISE_MODES
+    am.add_argument("--noise", choices=[m[0] for m in NOISE_MODES],
+                    help="with --asr-mic-on: set ASR Mic's noise reduction first (light = RNNoise, "
+                         "strong = DeepFilterNet)")
     args = parser.parse_args(argv)
+    if args.noise and not args.asr_mic_on:
+        parser.error("--noise goes with --asr-mic-on")
 
     from .migrate import migrate
     for note in migrate():
@@ -459,6 +508,13 @@ def main(argv=None):
     if args.restore:
         from .core import restore_saved
         return restore_saved(args.delay)
+    if args.asr_mic_on or args.asr_mic_off:
+        if args.asr_mic_on and args.asr_mic_off:
+            parser.error("--asr-mic-on and --asr-mic-off together")
+        return _asr_mic_switch(args.asr_mic_on, args.noise)
+    if args.asr_mic_status:
+        print(json.dumps(_asr_mic_status()))
+        return 0
     if args.asr_mic:
         from .asrmic import serve
         return serve()

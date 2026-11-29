@@ -10,7 +10,7 @@ microphone-in-use indicator.
 
 from datetime import datetime, timezone
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 from .capture import Analyser
 from .core import (
@@ -19,7 +19,9 @@ from .core import (
     resolve_hardware_for, save_config, set_source_percent,
 )
 from .identity import machine_label, this_machine
-from .store import Store, _adopt_legacy_settings, load_settings, save_settings
+from .store import (
+    Store, _adopt_legacy_settings, load_settings, local_settings, save_settings, settings_stamp,
+)
 
 
 class Session(QObject):
@@ -37,6 +39,14 @@ class Session(QObject):
         super().__init__()
         self.config = load_config()
         self.settings = load_settings()
+        self._settings_disk = local_settings(self.settings)   # what settings.json held when last read or written
+        self._settings_stamp = settings_stamp()
+        # v3.2: the headless CLI (--asr-mic-on --noise ...) and other processes write settings.json
+        # too. Poll it so their changes show here, and merge them in before every save so a write
+        # from this app never puts back a value another process just changed.
+        self._settings_timer = QTimer(self)
+        self._settings_timer.timeout.connect(self._check_external_settings)
+        self._settings_timer.start(2000)
         self.store = Store()
         self.devices = []
         self.device = None
@@ -375,8 +385,34 @@ class Session(QObject):
         self.settings_changed.emit()
 
     # -- settings --
-    def save_settings(self):
+    def _merge_external_settings(self):
+        """Three-way merge with settings.json: a key another process changed on disk
+        is taken, unless this app changed the same key since it last read the file."""
+        fresh = load_settings()
+        disk = local_settings(fresh)
+        changed = False
+        for key, value in disk.items():
+            base = self._settings_disk.get(key)
+            if value != base and self.settings.get(key) == base:
+                self.settings[key] = value
+                changed = True
+        self._settings_disk = disk
+        self._settings_stamp = settings_stamp()
+        return changed
+
+    def _check_external_settings(self):
+        if settings_stamp() != self._settings_stamp and self._merge_external_settings():
+            self.settings_changed.emit()
+
+    def _write_settings(self):
+        if settings_stamp() != self._settings_stamp:
+            self._merge_external_settings()
         save_settings(self.settings)
+        self._settings_disk = local_settings(self.settings)
+        self._settings_stamp = settings_stamp()
+
+    def save_settings(self):
+        self._write_settings()
         self.settings_changed.emit()
 
     def location(self):
@@ -388,7 +424,7 @@ class Session(QObject):
         if text and text not in self.settings["locations"]:
             self.settings["locations"].insert(0, text)
             self.settings["locations"] = self.settings["locations"][:30]
-        save_settings(self.settings)
+        self._write_settings()
 
     def active_room_profile(self):
         if not self.device:

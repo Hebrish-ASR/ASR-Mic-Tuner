@@ -2,6 +2,8 @@
 
 > *See what your microphone is really doing — tuned for dictation and speech recognition.*
 
+A companion app to [Hebrish](https://hebrish.app): it gives Hebrish (or any dictation app) a cleaner, noise-reduced input called **ASR Mic**.
+
 **Write-up:** [The Linux mic slider lies: Mic Monitor shows the real gain](https://blog.danielrosehill.com/posts/linux-microphone-gain-dictation-mic-monitor-kaq5pj) (written before the rename to ASR Mic Tuner)
 
 ## Scope
@@ -86,10 +88,17 @@ processing chain, so a chain is not a substitute for correct gain.
 
 ## Install
 
-From the signed APT repository at `apps.danielrosehill.com/apt` (updates arrive with `sudo apt upgrade`):
+From the Hebrish APT repository (updates arrive with `sudo apt upgrade`). The setup script
+asks which components to install (the Hebrish dictation app, ASR Mic Tuner, or both):
 
 ```bash
-curl -fsSL https://apps.danielrosehill.com/apt/setup.sh | sudo sh -s -- asr-mic-tuner
+curl -fsSL https://cdn.hebrish.app/apt/setup.sh | sudo sh
+```
+
+For ASR Mic Tuner alone:
+
+```bash
+curl -fsSL https://cdn.hebrish.app/apt/setup.sh | sudo sh -s asr-mic-tuner
 ```
 
 If the repository is already set up on the machine:
@@ -98,7 +107,12 @@ If the repository is already set up on the machine:
 sudo apt update && sudo apt install asr-mic-tuner
 ```
 
-Or install the `.deb` from the [latest release](https://github.com/danielrosehill/ASR-Mic-Tuner/releases/latest):
+It is also in the older APT repository at `apps.danielrosehill.com/apt`
+(`curl -fsSL https://apps.danielrosehill.com/apt/setup.sh | sudo sh -s -- asr-mic-tuner`).
+Set up one of the two repositories, not both.
+
+Or install the `.deb` from the [latest release](https://github.com/Hebrish-ASR/ASR-Mic-Tuner/releases/latest)
+(built by GitHub Actions from each `v*` tag, `.github/workflows/release.yml`):
 
 ```bash
 sudo apt install ./asr-mic-tuner_*_all.deb
@@ -133,6 +147,9 @@ asr-mic-tuner --references [--device <mic>]   # list reference clips; --add-refe
 asr-mic-tuner --history [--json]              # the measurement log
 asr-mic-tuner --restore [--delay 8]           # reapply remembered gain (used by the login unit)
 asr-mic-tuner --asr-mic                       # run ASR Mic's chain (used by its user unit)
+asr-mic-tuner --asr-mic-on [--noise light]    # create/enable ASR Mic (noise: off, light, strong); JSON
+asr-mic-tuner --asr-mic-off                   # remove ASR Mic; JSON
+asr-mic-tuner --asr-mic-status                # {"state", "source", "noise_reduction", "device"}
 ```
 
 `--device` takes a node name, a mic key, a unique key prefix or part of the mic's name.

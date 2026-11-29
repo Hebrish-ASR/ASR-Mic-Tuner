@@ -165,16 +165,34 @@ def _adopt_legacy_settings(settings, devices):
         save_settings(settings)
 
 
+def local_settings(settings):
+    """The part of `settings` that lives in settings.json (not the per-mic bindings)."""
+    return json.loads(json.dumps({k: v for k, v in settings.items()
+                                  if k not in ("chain_bindings", "_bindings_snapshot")}))
+
+
+def settings_stamp():
+    """Changes whenever settings.json is rewritten, by this process or another
+    (the CLI, a second instance): the tray polls it to pick up outside edits."""
+    try:
+        st = SETTINGS_FILE.stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_ino, st.st_size)
+
+
 def save_settings(settings):
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     local = {k: v for k, v in settings.items() if k not in ("chain_bindings", "_bindings_snapshot")}
     if not local.get("legacy"):
         local.pop("legacy", None)
-    SETTINGS_FILE.write_text(json.dumps(local, indent=2) + "\n")
-    try:
-        SETTINGS_FILE.chmod(0o600)          # holds an API key
-    except OSError:
-        pass
+    # Atomic (v3.2): the tray, the ASR Mic supervisor and the CLI all read this file,
+    # so write a 0600 temp file (it holds an API key) and rename it into place.
+    tmp = SETTINGS_FILE.with_name(f".{SETTINGS_FILE.name}.{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(json.dumps(local, indent=2) + "\n")
+    os.replace(tmp, SETTINGS_FILE)
     # Chain bindings go to each mic's profile file; only mics whose bindings changed.
     bindings = settings.get("chain_bindings") or {}
     snapshot = settings.setdefault("_bindings_snapshot", {})

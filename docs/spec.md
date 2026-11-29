@@ -517,6 +517,16 @@ opt-in in the tray menu and Settings. Existing installs keep whatever value is i
 `~/.config/asr-mic-tuner/settings.json`; the default only applies where the key is
 absent, so flip it there (or in the UI) on machines that already had it on.
 
+## v3.2 change (2026-11-29): Hebrish companion, headless ASR Mic, CI releases
+
+The repository moved to `Hebrish-ASR/ASR-Mic-Tuner`; the app is branded a companion to
+Hebrish but stays generic (package `asr-mic-tuner`, any dictation app). New CLI flags
+`--asr-mic-on [--noise ...]`, `--asr-mic-off`, `--asr-mic-status` (`docs/asr-mic.md`,
+"Command line"). `store.save_settings` writes atomically, and the GUI session
+(`session.py`) polls `settings.json` every 2 s and three-way merges outside changes,
+so a CLI write is shown and never clobbered. Releases are built by
+`.github/workflows/release.yml` on `v*` tags, not locally.
+
 ## v3.1 change (2026-11-23): auto gain on by default
 
 Daniel reversed the v2.5 default after an 8.3-minute conversation on the SC230 headset clipped at the

@@ -1,0 +1,46 @@
+# Build the .deb and attach it to the GitHub release for a v* tag.
+# Builds happen here only, never on a maintainer's laptop.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches asrmictuner.VERSION
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(python3 -c 'import asrmictuner; print(asrmictuner.VERSION)')"
+          echo "tag $want, VERSION $have"
+          test "$want" = "$have"
+
+      - name: Build
+        run: ./build-deb.sh
+
+      - name: Inspect
+        run: |
+          ls -l dist/*.deb
+          dpkg-deb --info dist/asr-mic-tuner_*_all.deb
+          dpkg-deb --contents dist/asr-mic-tuner_*_all.deb | head -50
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          deb="dist/asr-mic-tuner_${TAG#v}_all.deb"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$deb" --clobber
+          else
+            notes="$(git tag -l --format='%(contents)' "$TAG")"
+            [ -n "$notes" ] || notes="ASR Mic Tuner ${TAG}. Install: sudo apt install ./asr-mic-tuner_${TAG#v}_all.deb"
+            gh release create "$TAG" "$deb" --title "$TAG" --notes "$notes" --verify-tag
+          fi
