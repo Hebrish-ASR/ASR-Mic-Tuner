@@ -43,7 +43,7 @@ jobs:
             # actions/checkout leaves the tag pointing at the commit; fetch the annotated tag object
             # so the notes are the tag message, not the commit message.
             git fetch --force --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
-            notes="$(git tag -l --format='%(contents)' "$TAG")"
+            notes="$(git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "$TAG")"   # without the signature
             [ -n "$notes" ] || notes="ASR Mic Tuner ${TAG}. Install: sudo apt install ./asr-mic-tuner_${TAG#v}_all.deb"
             gh release create "$TAG" "$deb" --title "$TAG" --notes "$notes" --verify-tag
           fi
