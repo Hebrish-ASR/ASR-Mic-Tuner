@@ -40,6 +40,9 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$deb" --clobber
           else
+            # actions/checkout leaves the tag pointing at the commit; fetch the annotated tag object
+            # so the notes are the tag message, not the commit message.
+            git fetch --force --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
             notes="$(git tag -l --format='%(contents)' "$TAG")"
             [ -n "$notes" ] || notes="ASR Mic Tuner ${TAG}. Install: sudo apt install ./asr-mic-tuner_${TAG#v}_all.deb"
             gh release create "$TAG" "$deb" --title "$TAG" --notes "$notes" --verify-tag
