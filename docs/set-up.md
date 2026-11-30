@@ -51,3 +51,23 @@ The others are unchanged and are the advanced view.
   gain (+18.00 dB), the saved profile (+15.75 dB) and the ASR Mic state (on, no chain
   bound for that mic); `default_chain()` returned "Dictation standard, low CPU".
 - Assumed, not yet tried with a voice: the step loop converging in practice.
+
+## Location and room (v3.4, 2026-11-30)
+
+The header's free-text Location box became two pickers (`window.py`, `SITES`, `ROOMS`):
+**Location** (Home, Office, Other… for free entry) and **Room** (Bedroom, Home office,
+Living room, Kitchen, Meeting room, Car, Other…; optional). Typed values are kept in
+settings `site_custom` / `room_custom` and offered next time. They are stored joined as
+settings `location` = `"Home · Living room"` (`join_place`), so everything that read the
+old single location (measurement tags, profile names from Set up and Quick tune, `--place`
+default) keeps working. A pre-v3.4 location without " · " loads whole into Location.
+
+## Default chain for every mic (v3.4, 2026-11-30)
+
+A mic with no chain bound no longer runs ASR Mic untouched: `engine.effective_chain`
+falls back to `engine.default_chain()` (first runnable of "Dictation standard, low CPU",
+"Simple clean-up", "Level only", "None"), and the ASR Mic supervisor (`asrmic.plan`)
+runs it from the template without saving anything. Binding a chain (Set up's "Keep this
+clean-up", ASR Effects, or `--bind-chain`) makes it the mic's own; binding "None" opts
+out. Takes effect once the installed supervisor (`asr-mic-tuner --asr-mic`, a user unit)
+is the v3.4 code.

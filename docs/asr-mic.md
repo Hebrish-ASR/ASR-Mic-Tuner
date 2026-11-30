@@ -93,3 +93,15 @@ The chain can include a voice-activity gate (ASR Effects → "⚠ Voice activity
 Most transcription apps already run their own VAD. Two in series clip word starts and
 drop quiet words. Add one only if your app has none, then run a mic test: **dropouts**
 in the result mean the gate is cutting speech.
+
+## Default chain and chain CLI (v3.4, 2026-11-30)
+
+- A mic with no binding gets `engine.default_chain()` (see `docs/set-up.md`); the state
+  file and `--asr-mic-status` report the chain actually running (`"chain"`).
+- `asr-mic-tuner --chains` prints JSON: `chains` (saved), `templates`, `default_chain`,
+  `bindings` (`{mic_key: {port: chain}}`).
+- `asr-mic-tuner --bind-chain NAME [--device KEY] [--save-as NEW]` binds a saved chain,
+  a template (saved as a chain on first use) or `default` to the mic on its current port,
+  turns ASR Mic on, prints `{"ok", "chain", "device", "port", "asr_mic"}`. `--save-as`
+  saves a copy under a new name first (for per-mic presets made by the Claude Code
+  plugin's `create-asr-preset` skill).

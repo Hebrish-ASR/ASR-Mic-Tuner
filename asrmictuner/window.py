@@ -25,6 +25,23 @@ def scrolled(widget):
     return area
 
 
+SITES = ["Home", "Office"]
+ROOMS = ["Bedroom", "Home office", "Living room", "Kitchen", "Meeting room", "Car"]
+OTHER = "Other…"
+PLACE_SEP = " · "
+
+
+def split_place(text):
+    """"Home · Living room" -> ("Home", "Living room"); a pre-v3.4 free-text location
+    stays whole as the site."""
+    site, _sep, room = (text or "").partition(PLACE_SEP)
+    return site.strip(), room.strip()
+
+
+def join_place(site, room):
+    return PLACE_SEP.join(x for x in (site.strip(), room.strip()) if x)
+
+
 def identity_tooltip(device):
     return _describe_identity(device.ident)
 
@@ -50,17 +67,16 @@ class MainWindow(QMainWindow):
         rescan.clicked.connect(self.rescan)
         header.addWidget(rescan)
         header.addSpacing(12)
+        site, room = split_place(self.s.location())
         header.addWidget(QLabel("Location"))
-        self.location = QComboBox()
-        self.location.setEditable(True)
-        self.location.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.location.addItems(self.s.settings.get("locations", []))
-        self.location.setCurrentText(self.s.location())
-        self.location.lineEdit().setPlaceholderText("e.g. living room")
-        self.location.setToolTip("Tagged onto every measurement, so readings from the same room can be compared")
-        self.location.lineEdit().editingFinished.connect(self._on_location)
-        self.location.activated.connect(lambda _i: self._on_location())
-        header.addWidget(self.location, 2)
+        self.site = self._place_combo(SITES, "site_custom", site, "type a place")
+        self.site.setToolTip("Home, Office, or choose Other… and type your own")
+        header.addWidget(self.site, 1)
+        header.addWidget(QLabel("Room"))
+        self.room = self._place_combo(ROOMS, "room_custom", room, "optional")
+        self.room.setToolTip("Optional. Tagged onto measurements and used to name the saved level, "
+                             "so the same mic can have a level per room")
+        header.addWidget(self.room, 1)
         root.addLayout(header)
 
         self.tabs = QTabWidget()
@@ -127,12 +143,34 @@ class MainWindow(QMainWindow):
         if dev and (self.s.device is None or dev.name != self.s.device.name):
             self.s.select_device(dev)
 
-    def _on_location(self):
-        text = self.location.currentText().strip()
-        if text != self.s.location():
-            self.s.set_location(text)
-            if text and self.location.findText(text) < 0:
-                self.location.insertItem(0, text)
+    def _place_combo(self, presets, custom_key, current, placeholder):
+        combo = QComboBox()
+        combo.setEditable(True)
+        combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        custom = [x for x in self.s.settings.get(custom_key, []) if x not in presets]
+        combo.addItems(presets + custom + [OTHER])
+        combo.setCurrentText(current)
+        combo.lineEdit().setPlaceholderText(placeholder)
+        combo.lineEdit().editingFinished.connect(lambda: self._on_place(combo, presets, custom_key))
+        combo.activated.connect(lambda _i: self._on_place(combo, presets, custom_key))
+        return combo
+
+    def _on_place(self, combo, presets, custom_key):
+        text = combo.currentText().strip()
+        if text == OTHER:            # free entry: clear and let them type
+            combo.setCurrentText("")
+            combo.lineEdit().setFocus()
+            return
+        if text and text not in presets:
+            saved = self.s.settings.setdefault(custom_key, [])
+            if text not in saved:
+                saved.insert(0, text)
+                del saved[20:]
+                combo.insertItem(combo.count() - 1, text)
+                self.s.save_settings()
+        place = join_place(self.site.currentText().replace(OTHER, ""), self.room.currentText().replace(OTHER, ""))
+        if place != self.s.location():
+            self.s.set_location(place)
 
     # -- visibility owns the capture stream --
     def showEvent(self, event):

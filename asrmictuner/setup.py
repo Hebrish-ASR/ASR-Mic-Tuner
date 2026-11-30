@@ -41,18 +41,7 @@ GOOD_WINDOWS = 2        # in-band windows in a row before "Level is good"
 TIMEOUT_S = 150.0
 METER_FLOOR_DB = -60.0
 
-# Preferred default chains, best first; the first whose plugins are all present wins.
-DEFAULT_CHAINS = ("Dictation standard, low CPU", "Simple clean-up", "Level only", "None")
-
-
-def default_chain():
-    """Name of the first DEFAULT_CHAINS template that can run on this machine."""
-    steps_by_name = {name: steps for name, _blurb, steps in engine.TEMPLATES}
-    for name in DEFAULT_CHAINS:
-        kinds = [kind for kind, _o in steps_by_name.get(name, [])]
-        if all(engine.backend_ready(engine.EFFECTS[k]["backend"])[0] for k in kinds):
-            return name
-    return "None"
+default_chain = engine.default_chain
 
 
 class SetupPage(QWidget):
@@ -344,21 +333,26 @@ class SetupPage(QWidget):
             self.vmic_off.setVisible(False)
             return
         state = asrmic.state()
-        chain = engine.bound_chain(self.s.settings, self.s.device)
+        chain, is_default = engine.effective_chain(self.s.settings, self.s.device)
         feeder = asrmic.pick_device(self.s.settings)
         words = {"off": "Off", "paused": "Paused", "starting": "Starting…", "active": "On"}[state]
-        if chain:
-            cleanup = f"Clean-up applied to this mic: <b>{chain}</b>."
+        if chain == "None":
+            cleanup = "No clean-up for this mic: ASR Mic passes it through untouched."
+        elif is_default:
+            cleanup = (f"Clean-up for this mic: <b>{chain}</b> (the default, as no chain was chosen "
+                       "for it; Keep makes it this mic's own).")
         else:
-            cleanup = "No clean-up chain is set for this mic: ASR Mic would pass it through untouched."
+            cleanup = f"Clean-up for this mic: <b>{chain}</b>."
         fed = f" Fed by <b>{feeder.description}</b>." if feeder and state != "off" else ""
         self.vmic_text.setText(
             f"<b>{words}.</b> {cleanup}{fed}<br><small>ASR Mic is a separate input that carries this "
             "mic through the clean-up chain; your normal mic is left as it is. In your dictation app, "
             "choose “ASR Mic” as the microphone.</small>")
-        self.vmic_on.setVisible(True)
-        self.vmic_on.setText(f"Use default clean-up ({default_chain()})" if state != "off" or chain
-                             else f"Turn on with default clean-up ({default_chain()})")
+        if state == "off":
+            self.vmic_on.setText(f"Turn on with {chain if not is_default else default_chain()}")
+        else:
+            self.vmic_on.setText("Keep this clean-up" if is_default else f"Use the default ({default_chain()})")
+        self.vmic_on.setVisible(state == "off" or is_default or chain != default_chain())
         self.vmic_off.setVisible(state != "off")
 
     def _vmic_enable(self):
@@ -366,7 +360,8 @@ class SetupPage(QWidget):
         if d is None:
             self.s.status.emit("Pick a microphone in the header first.")
             return
-        name = default_chain()
+        bound = engine.bound_chain(self.s.settings, d)
+        name = bound if bound and not asrmic.enabled() else default_chain()
         if name not in engine.chain_names():
             engine.save_chain(name, engine.from_template(name))
         engine.set_binding(self.s.settings, d, name)

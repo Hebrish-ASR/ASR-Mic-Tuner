@@ -339,7 +339,44 @@ def _asr_mic_status():
     info = asrmic.read_state()
     return {"state": asrmic.state(), "source": ASR_MIC_NODE,
             "noise_reduction": store.load_settings().get("noise_reduction", "off"),
-            "device": info.get("device_description")}
+            "device": info.get("device_description"), "chain": info.get("chain")}
+
+
+def _chains_json():
+    """--chains: saved chains, templates, the default chain and the bindings."""
+    from . import engine, store
+    settings = store.load_settings()
+    return {"chains": engine.chain_names(), "templates": [n for n, _b, _s in engine.TEMPLATES],
+            "default_chain": engine.default_chain(), "bindings": settings.get("chain_bindings") or {}}
+
+
+def _bind_chain(name, spec, save_as=None):
+    """--bind-chain NAME [--device KEY] [--save-as NEW]: bind a chain (a saved one,
+    a template, or "default") to the mic on its current port and turn ASR Mic on.
+    A template is saved as a chain first; --save-as saves a copy under a new name."""
+    from . import asrmic, engine, store
+    dev = _pick_device(spec)
+    if dev is None:
+        print(json.dumps({"ok": False, "error": f"no such microphone: {spec!r} (see --list)"}))
+        return 1
+    if name == "default":
+        name = engine.default_chain()
+    try:
+        effects, mix = engine.chain_effects(name)
+    except (OSError, ValueError):
+        print(json.dumps({"ok": False, "error": f"no chain or template named {name!r} (see --chains)"}))
+        return 1
+    target = save_as or name
+    if save_as or target not in engine.chain_names():
+        engine.save_chain(target, effects, mix)
+    settings = store.load_settings()
+    engine.set_binding(settings, dev, target)
+    store.save_settings(settings)
+    if not asrmic.enabled():
+        asrmic.set_enabled(True)
+    print(json.dumps({"ok": True, "chain": target, "device": dev.key, "port": dev.port or "",
+                      "asr_mic": asrmic.state()}))
+    return 0
 
 
 def _asr_mic_switch(on, noise=None):
@@ -426,11 +463,19 @@ def main(argv=None):
     am.add_argument("--asr-mic-off", action="store_true", help="disable and remove the ASR Mic source")
     am.add_argument("--asr-mic-status", action="store_true",
                     help="state (off, paused, starting, active), source node, noise reduction, feeding mic")
+    am.add_argument("--chains", action="store_true",
+                    help="JSON: saved chains, templates, the default chain and per-mic bindings")
+    am.add_argument("--bind-chain", metavar="NAME",
+                    help="bind a saved chain or template (or 'default') to --device on its port, "
+                         "turn ASR Mic on; JSON")
+    am.add_argument("--save-as", metavar="NEWNAME", help="with --bind-chain: save a copy under this name first")
     from .engine import NOISE_MODES
     am.add_argument("--noise", choices=[m[0] for m in NOISE_MODES],
                     help="with --asr-mic-on: set ASR Mic's noise reduction first (light = RNNoise, "
                          "strong = DeepFilterNet)")
     args = parser.parse_args(argv)
+    if args.save_as and not args.bind_chain:
+        parser.error("--save-as goes with --bind-chain")
     if args.noise and not args.asr_mic_on:
         parser.error("--noise goes with --asr-mic-on")
 
@@ -512,6 +557,11 @@ def main(argv=None):
         if args.asr_mic_on and args.asr_mic_off:
             parser.error("--asr-mic-on and --asr-mic-off together")
         return _asr_mic_switch(args.asr_mic_on, args.noise)
+    if args.chains:
+        print(json.dumps(_chains_json(), indent=2))
+        return 0
+    if args.bind_chain:
+        return _bind_chain(args.bind_chain, args.device, args.save_as)
     if args.asr_mic_status:
         print(json.dumps(_asr_mic_status()))
         return 0

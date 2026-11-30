@@ -357,6 +357,36 @@ def bound_chain(settings, device):
     return ((settings.get("chain_bindings") or {}).get(device.key) or {}).get(device.port or "")
 
 
+# A mic with no chain bound gets the default (v3.4): the first of these templates
+# whose plugins are all present on this machine. Bind "None" to opt out.
+DEFAULT_CHAINS = ("Dictation standard, low CPU", "Simple clean-up", "Level only", "None")
+
+
+def default_chain():
+    steps_by_name = {name: steps for name, _blurb, steps in TEMPLATES}
+    for name in DEFAULT_CHAINS:
+        kinds = [kind for kind, _o in steps_by_name.get(name, [])]
+        if all(backend_ready(EFFECTS[k]["backend"])[0] for k in kinds):
+            return name
+    return "None"
+
+
+def effective_chain(settings, device):
+    """(chain name, is_default) that ASR Mic runs for `device`."""
+    name = bound_chain(settings, device)
+    return (name, False) if name else (default_chain(), True)
+
+
+def chain_effects(name):
+    """(effects, input mix) for a saved chain, else for the template of that name."""
+    try:
+        return load_chain(name)
+    except (OSError, ValueError):
+        if any(tname == name for tname, _b, _s in TEMPLATES):
+            return from_template(name), INPUT_MIX[0]
+        raise
+
+
 def set_binding(settings, device, name):
     """Bind (or with name=None unbind) a chain to `device` on its port."""
     b = settings.setdefault("chain_bindings", {})

@@ -131,11 +131,11 @@ def plan(settings):
     device = pick_device(settings)
     if device is None:
         return None, None, [], engine.INPUT_MIX[0]
-    name = engine.bound_chain(settings, device)
+    name, _default = engine.effective_chain(settings, device)
     effects, mix = [], engine.INPUT_MIX[0]
     if name and not settings.get("asr_mic_bypass"):
         try:
-            effects, mix = engine.load_chain(name)
+            effects, mix = engine.chain_effects(name)
         except (OSError, ValueError):
             name = None
     if not settings.get("asr_mic_bypass"):
