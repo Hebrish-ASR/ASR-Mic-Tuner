@@ -1,0 +1,23 @@
+{
+  "name": "asr-mic-tuner",
+  "version": "1.0.0",
+  "description": "Companion skills for ASR Mic Tuner, the Linux/PipeWire microphone tuner for speech recognition: install the app, tune and benchmark a microphone, and build an ASR effects-chain preset for one microphone judged by real transcription results (word error rate on known sentences, raw vs processed).",
+  "author": {
+    "name": "Daniel Rosehill",
+    "url": "https://hebrish.app"
+  },
+  "homepage": "https://github.com/Hebrish-ASR/ASR-Mic-Tuner",
+  "repository": "https://github.com/Hebrish-ASR/ASR-Mic-Tuner",
+  "keywords": [
+    "asr",
+    "speech-recognition",
+    "dictation",
+    "microphone",
+    "pipewire",
+    "linux",
+    "gain",
+    "effects-chain",
+    "wer"
+  ],
+  "skills": "./skills/"
+}

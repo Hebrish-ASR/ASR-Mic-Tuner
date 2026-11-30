@@ -25,7 +25,7 @@ If the user names a mic ("the Acer headset"), match it to a connected entry by
 `usb_descriptor`, `pipewire_description` or `about`. USB descriptors often show the
 chipset vendor, not the brand (an Acer OHW325 reports `DSEA A/S SC230`). If two
 candidates fit, ask which one. Note the `mic_key`: pass it, or a unique prefix of it, as
-`--device` from here on.
+`--device` from here on (except live `--tune`, see step 4). Note its node `name` too.
 
 ## 2. Record the human notes
 
@@ -69,7 +69,10 @@ For a mic with no analog gain control (Bluetooth, virtual), `--tune` cannot set 
 hardware gain. Report the benchmark and say so.
 
 For a live tune with a verification pass instead (talk 30 s plus 15 s more if the
-change is large), use `asr-mic-tuner --tune --device <mic> --place "<place>"`.
+change is large), use `asr-mic-tuner --tune --device <node name> --place "<place>"`. Here `--device` must be
+the PipeWire node `name` from `--list --json` (e.g. `alsa_input.usb-...`): `--tune` (and
+`--measure`) match node names only and silently fall back to the first hardware mic for a
+mic key or prefix (checked in `cli.py`, v3.4). Check that the JSON's `device` is that node.
 
 ## 5. Report
 

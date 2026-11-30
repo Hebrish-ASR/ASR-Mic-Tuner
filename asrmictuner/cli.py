@@ -53,7 +53,10 @@ def _measure(kind, seconds, device_name, location, notes):
     from .core import list_devices, pick_gain_control, read_controls
 
     devices = list_devices()
-    dev = next((d for d in devices if d.name == device_name), None) if device_name else None
+    dev = _pick_device(device_name) if device_name else None
+    if device_name and dev is None:
+        print(f"no such microphone: {device_name!r} (see --list)", file=sys.stderr)
+        return 1
     if dev is None:
         dev = next((d for d in devices if d.is_hardware), devices[0] if devices else None)
     if dev is None:
@@ -122,6 +125,12 @@ def _tune(seconds, device_name, place, apply=True, clip=None):
             print("the clip has no recorded gain index", file=sys.stderr)
             return 1
         device_name = live.name
+    if device_name and device_name not in by_name:     # a mic key or prefix (v3.4)
+        picked = _pick_device(device_name)
+        if picked is None:
+            print(f"no such microphone: {device_name!r} (see --list)", file=sys.stderr)
+            return 1
+        device_name = picked.name
     name = device_name or default_source()
     if name in by_name and not by_name[name].is_hardware:
         name = resolve_hardware_for(name) or name
@@ -371,10 +380,14 @@ def _bind_chain(name, spec, save_as=None):
         engine.save_chain(target, effects, mix)
     settings = store.load_settings()
     engine.set_binding(settings, dev, target)
+    fed = asrmic.pick_device(settings)
+    if fed is None or fed.key != dev.key:      # make this mic the one ASR Mic carries
+        settings["asr_mic_source"] = dev.name
     store.save_settings(settings)
     if not asrmic.enabled():
         asrmic.set_enabled(True)
-    print(json.dumps({"ok": True, "chain": target, "device": dev.key, "port": dev.port or "",
+    print(json.dumps({"ok": True, "chain": target, "device": dev.key, "node": dev.name,
+                      "port": dev.port or "", "fed_by": settings.get("asr_mic_source") or "(system default)",
                       "asr_mic": asrmic.state()}))
     return 0
 

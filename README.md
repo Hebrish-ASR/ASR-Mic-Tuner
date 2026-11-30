@@ -205,3 +205,20 @@ python3 -m asrmictuner       # run from the source tree
 - [`docs/kde-integration.md`](docs/kde-integration.md): tray, pop-up placement on Wayland, and the microphone-in-use indicator
 - [`docs/asr-mic.md`](docs/asr-mic.md): the ASR Mic virtual source, why the raw mic stays the default, and the VAD caution
 - [`docs/effects.md`](docs/effects.md): every effect, what runs it, the plugin downloads and their checksums, and test results
+
+## Claude Code plugin
+
+This repository is also a Claude Code plugin, `asr-mic-tuner` (`.claude-plugin/plugin.json`,
+skills in [`skills/`](skills/)), listed in the `hebrish` marketplace:
+
+```
+/plugin marketplace add Hebrish-ASR/Hebrish-Claude-Plugins
+/plugin install asr-mic-tuner@hebrish
+```
+
+| Skill | Does |
+|---|---|
+| [`install-asr-mic-tuner`](skills/install-asr-mic-tuner/SKILL.md) | install from ppa.hebrish.app or the release .deb, verify, optional tray autostart |
+| [`tune-microphone`](skills/tune-microphone/SKILL.md) | identify and annotate a mic, reference clip, set and save its gain |
+| [`benchmark-microphone`](skills/benchmark-microphone/SKILL.md) | score and compare mics for ASR |
+| [`create-asr-preset`](skills/create-asr-preset/SKILL.md) | for one mic: set the gain, read known sentences through each candidate chain, record raw and ASR Mic at once, transcribe both, score WER, bind and save the best chain (needs `--chains` / `--bind-chain`) |
