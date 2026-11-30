@@ -107,7 +107,7 @@ class TrayPopup(QWidget):
         tune.finished.connect(lambda _l, text: self._tune_end(text))
         tune.failed.connect(self._tune_end)
         brow = QHBoxLayout()
-        for label, tab in (("Open ASR Mic Tuner", "monitor"), ("Measure…", "measure")):
+        for label, tab in (("Open ASR Mic Tuner", "setup"), ("Measure…", "measure")):
             b = QPushButton(label)
             b.clicked.connect(lambda _c=False, tab=tab: (self.hide(), self.ctl.show_window(tab)))
             brow.addWidget(b)
@@ -304,7 +304,7 @@ class TrayController(QObject):
         self.menu.clear()
         from .about import app_icon, show_about
         self.menu.addAction(app_icon(), "Open ASR Mic Tuner",
-                            lambda: self.ctl.show_window("monitor"))
+                            lambda: self.ctl.show_window("setup"))
         self.menu.addAction(QIcon.fromTheme("media-record"), "Measure room or voice…",
                             lambda: self.ctl.show_window("measure"))
         presets = self.s.presets() if self.s.device else {}

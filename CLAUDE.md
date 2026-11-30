@@ -8,6 +8,8 @@ microphone's signal into the best shape for ASR, whether the recogniser is local
 to check levels, measure the mic, set gain, and apply an input-side processing chain.
 
 In scope:
+- The Set up tab (`setup.py`, `docs/set-up.md`): the simple guided path (saved level,
+  read-aloud level-set, ASR Mic with a default chain). Keep it the first tab and plain.
 - Analog gain (and software volume where no analog control exists), levels, clipping.
 - Measuring a mic and the room on-device (Measure tab, `analysis.py`) and recommending
   gain changes, with a one-click apply that is remembered **per microphone**.
@@ -42,7 +44,7 @@ reads it.
 
 ## Docs
 
-`docs/spec.md` (design and the processing boundary, §3 and §14), `docs/effects.md`
+`docs/set-up.md` (the Set up tab), `docs/spec.md` (design and the processing boundary, §3 and §14), `docs/effects.md`
 (every effect, its backend and test results), `docs/asr-mic.md` (the ASR Mic source),
 `docs/analysis.md` (every metric and threshold), `docs/mic-identity.md` (the mic key and
 per-mic profile files: everything remembered is keyed by `Device.key`, never the node name),

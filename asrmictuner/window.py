@@ -1,4 +1,4 @@
-"""The main window: device and location header, six tabs, status bar."""
+"""The main window: device and location header, Set up first, then the advanced tabs, status bar."""
 
 
 from PyQt6.QtCore import Qt
@@ -14,6 +14,7 @@ from .fxpage import EffectsPage
 from .measure import MeasurePage
 from .monitor import MonitorPage
 from .pages import HistoryPage, ProfilesPage, SettingsPage
+from .setup import SetupPage
 
 
 def scrolled(widget):
@@ -63,13 +64,15 @@ class MainWindow(QMainWindow):
         root.addLayout(header)
 
         self.tabs = QTabWidget()
+        self.setup = SetupPage(session)
         self.monitor = MonitorPage(session)
         self.measure = MeasurePage(session, tune=app_controller.tune)
         self.history = HistoryPage(session)
         self.profiles = ProfilesPage(session)
         self.effects = EffectsPage(session)
         self.settings_page = SettingsPage(session, app_controller.watch)
-        self.tabs.addTab(scrolled(self.monitor), QIcon.fromTheme("audio-input-microphone"), "Monitor")
+        self.tabs.addTab(scrolled(self.setup), QIcon.fromTheme("dialog-ok-apply"), "Set up")
+        self.tabs.addTab(scrolled(self.monitor), QIcon.fromTheme("audio-input-microphone"), "Meter")
         self.tabs.addTab(scrolled(self.measure), QIcon.fromTheme("media-record"), "Measure")
         self.tabs.addTab(self.history, QIcon.fromTheme("view-history"), "History")
         self.tabs.addTab(scrolled(self.profiles), QIcon.fromTheme("bookmarks"), "Profiles")
@@ -144,6 +147,8 @@ class MainWindow(QMainWindow):
         self.s.release("window")
 
     def closeEvent(self, event):
+        if self.setup.running:
+            self.setup.toggle()
         if self.monitor.calibration:
             self.monitor._end_calibration("Cancelled.")
         if self.measure.recording:
@@ -160,5 +165,6 @@ class MainWindow(QMainWindow):
         self.show_tab("effects")
 
     def show_tab(self, name):
-        index = {"monitor": 0, "measure": 1, "history": 2, "profiles": 3, "effects": 4, "settings": 5}.get(name, 0)
+        index = {"setup": 0, "monitor": 1, "measure": 2, "history": 3, "profiles": 4,
+                 "effects": 5, "settings": 6}.get(name, 0)
         self.tabs.setCurrentIndex(index)

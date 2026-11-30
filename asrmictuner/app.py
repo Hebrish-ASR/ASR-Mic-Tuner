@@ -60,7 +60,7 @@ class Controller:
         self.follow_timer.timeout.connect(self._follow)
         self.follow_timer.start(3000)
         if not start_in_tray or self.tray is None:
-            self.show_window("monitor")
+            self.show_window("setup")
 
     def _tray_setting(self):
         from .tray import TrayController
