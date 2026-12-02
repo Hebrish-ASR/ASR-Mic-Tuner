@@ -6,7 +6,7 @@ the analog gain behind your back — and says so in the icon and a
 notification. Left-click opens the pop-up, which listens only while shown.
 """
 
-from PyQt6.QtCore import QObject, Qt, QTimer
+from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QActionGroup, QIcon
 from PyQt6.QtWidgets import (
     QComboBox, QHBoxLayout, QLabel, QMenu, QPushButton, QSystemTrayIcon,
@@ -257,6 +257,8 @@ class TrayPopup(QWidget):
 
 
 class TrayController(QObject):
+    hebrish_done = pyqtSignal(dict)     # use_in_hebrish() result, from its worker thread
+
     def __init__(self, session, app_controller):
         super().__init__()
         self.s = session
@@ -353,6 +355,9 @@ class TrayController(QObject):
         self.asr_mic_action.setCheckable(True)
         self.asr_mic_action.setToolTip("Stop or start ASR Mic for now (for a call, say); it comes back at login")
         self.asr_mic_action.toggled.connect(self._set_asr_mic)
+        self.hebrish_action = self.menu.addAction("Use ASR Mic in Hebrish")
+        self.hebrish_action.setToolTip("Make Hebrish dictate from ASR Mic")
+        self.hebrish_action.triggered.connect(self._use_in_hebrish)
         self.login_action = self.menu.addAction("Start at login")
         self.login_action.setCheckable(True)
         self.login_action.setChecked(autostart.enabled())
@@ -370,6 +375,7 @@ class TrayController(QObject):
             action.setChecked(value)
             action.blockSignals(False)
         self.asr_mic_action.setVisible(asrmic.enabled())
+        self.hebrish_action.setVisible(asrmic.enabled() and asrmic.hebrish_installed())
         mode = self.s.settings.get("noise_reduction", "off")
         for key, act in self.noise_actions.items():
             act.setChecked(key == mode)
@@ -386,6 +392,16 @@ class TrayController(QObject):
         else:
             text = f"ASR Mic noise reduction: {label}. It takes a few seconds to switch."
         self.icon.showMessage("Noise reduction", text, QSystemTrayIcon.MessageIcon.Information, 4000)
+
+    def _use_in_hebrish(self):
+        """Hebrish does the switch (`hebrish --use-asr-mic`); run it off the UI thread."""
+        import threading
+        if not getattr(self, "_hebrish_wired", False):
+            self.hebrish_done.connect(lambda res: self.icon.showMessage(
+                "Hebrish", res.get("message", ""), QSystemTrayIcon.MessageIcon.Information if res.get("ok")
+                else QSystemTrayIcon.MessageIcon.Warning, 5000))
+            self._hebrish_wired = True
+        threading.Thread(target=lambda: self.hebrish_done.emit(asrmic.use_in_hebrish()), daemon=True).start()
 
     def _set_asr_mic(self, on):
         asrmic.set_running(on)

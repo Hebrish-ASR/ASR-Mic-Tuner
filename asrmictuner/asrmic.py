@@ -184,3 +184,33 @@ def serve():
                 "skipped": skipped, "updated": time.strftime("%Y-%m-%dT%H:%M:%S"),
             }, indent=2) + "\n")
         time.sleep(POLL_S)
+
+
+# ---------------------------------------------------------------------------
+# Use in Hebrish (v3.5): point the companion dictation app at ASR Mic. Hebrish owns the
+# switching (`hebrish --use-asr-mic`, Hebrish desktop 1.053+, JSON out); this only calls it.
+# ---------------------------------------------------------------------------
+
+HEBRISH = "hebrish"
+
+
+def hebrish_installed():
+    return shutil.which(HEBRISH) is not None
+
+
+def use_in_hebrish(timeout=15):
+    """Ask Hebrish to dictate from ASR Mic. Returns its JSON answer as a dict ("ok", "message",
+    "running"). An older Hebrish without --use-asr-mic would just open its window, so --help is
+    checked for the flag first."""
+    if not hebrish_installed():
+        return {"ok": False, "message": "Hebrish is not installed."}
+    try:
+        helptext = subprocess.run([HEBRISH, "--help"], capture_output=True, text=True, timeout=timeout).stdout
+        if "--use-asr-mic" not in helptext:
+            return {"ok": False, "message": "This Hebrish is too old for Use in Hebrish (needs desktop 1.053 or "
+                                            "later): pick ASR Mic in Hebrish's tray menu, Microphone."}
+        r = subprocess.run([HEBRISH, "--use-asr-mic"], capture_output=True, text=True, timeout=timeout)
+        return json.loads(r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else \
+            {"ok": False, "message": r.stderr.strip() or "Hebrish gave no answer."}
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        return {"ok": False, "message": f"Couldn't run Hebrish: {e}"}

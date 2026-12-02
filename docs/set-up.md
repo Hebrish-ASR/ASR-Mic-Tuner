@@ -39,6 +39,9 @@ be rolled back to instantly, and turn on a virtual mic with a sane default chain
    `default_chain()` picks the first of "Dictation standard, low CPU" (high-pass,
    RNNoise, auto gain, limiter), "Simple clean-up", "Level only", "None" whose plugins
    are all present (`engine.backend_ready`).
+   While ASR Mic is on and Hebrish is installed, **Use in Hebrish** (v3.5) makes Hebrish
+   dictate from it (`asrmic.use_in_hebrish()`, which runs `hebrish --use-asr-mic`;
+   docs/asr-mic.md, "Using it with Hebrish").
 
 ## Tabs after v3.4
 

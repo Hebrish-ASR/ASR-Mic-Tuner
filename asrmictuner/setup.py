@@ -116,6 +116,10 @@ class SetupPage(QWidget):
         self.vmic_on = QPushButton()
         self.vmic_on.clicked.connect(self._vmic_enable)
         vrow.addWidget(self.vmic_on)
+        self.vmic_hebrish = QPushButton("Use in Hebrish")
+        self.vmic_hebrish.setToolTip("Make Hebrish dictate from ASR Mic (it keeps the raw mic otherwise)")
+        self.vmic_hebrish.clicked.connect(self._vmic_hebrish)
+        vrow.addWidget(self.vmic_hebrish)
         self.vmic_off = QPushButton("Turn off")
         self.vmic_off.clicked.connect(self._vmic_disable)
         vrow.addWidget(self.vmic_off)
@@ -347,13 +351,14 @@ class SetupPage(QWidget):
         self.vmic_text.setText(
             f"<b>{words}.</b> {cleanup}{fed}<br><small>ASR Mic is a separate input that carries this "
             "mic through the clean-up chain; your normal mic is left as it is. In your dictation app, "
-            "choose “ASR Mic” as the microphone.</small>")
+            "choose “ASR Mic” as the microphone (for Hebrish: <b>Use in Hebrish</b>).</small>")
         if state == "off":
             self.vmic_on.setText(f"Turn on with {chain if not is_default else default_chain()}")
         else:
             self.vmic_on.setText("Keep this clean-up" if is_default else f"Use the default ({default_chain()})")
         self.vmic_on.setVisible(state == "off" or is_default or chain != default_chain())
         self.vmic_off.setVisible(state != "off")
+        self.vmic_hebrish.setVisible(state != "off" and asrmic.hebrish_installed())
 
     def _vmic_enable(self):
         d = self.s.device
@@ -373,6 +378,13 @@ class SetupPage(QWidget):
             self.s.status.emit(f"“{name}” is now the clean-up for {d.description}.")
         self._refresh_vmic()
         QTimer.singleShot(4000, self._refresh_vmic)
+
+    def _vmic_hebrish(self):
+        """Hebrish does the switch (`hebrish --use-asr-mic`); run it off the UI thread."""
+        import threading
+        self.s.status.emit("Asking Hebrish to use ASR Mic…")
+        threading.Thread(target=lambda: self.s.status.emit(asrmic.use_in_hebrish().get("message", "")),
+                         daemon=True).start()
 
     def _vmic_disable(self):
         _ok, msg = asrmic.set_enabled(False)

@@ -483,6 +483,8 @@ def main(argv=None):
                          "turn ASR Mic on; JSON")
     am.add_argument("--save-as", metavar="NEWNAME", help="with --bind-chain: save a copy under this name first")
     from .engine import NOISE_MODES
+    am.add_argument("--use-in-hebrish", action="store_true",
+                    help="make Hebrish dictate from ASR Mic (runs `hebrish --use-asr-mic`, Hebrish desktop 1.053+)")
     am.add_argument("--noise", choices=[m[0] for m in NOISE_MODES],
                     help="with --asr-mic-on: set ASR Mic's noise reduction first (light = RNNoise, "
                          "strong = DeepFilterNet)")
@@ -575,6 +577,11 @@ def main(argv=None):
         return 0
     if args.bind_chain:
         return _bind_chain(args.bind_chain, args.device, args.save_as)
+    if args.use_in_hebrish:
+        from . import asrmic
+        res = asrmic.use_in_hebrish()
+        print(json.dumps(res))
+        return 0 if res.get("ok") else 1
     if args.asr_mic_status:
         print(json.dumps(_asr_mic_status()))
         return 0
