@@ -6,9 +6,15 @@ port. The supervisor (`asr-mic-tuner --asr-mic`, run by a systemd user unit,
 see asrmic.py) turns the chain bound to the active microphone into a PipeWire
 filter-chain config and runs it as its own process (`pipewire -c <file>`):
 
-    hardware mic ──► [mono mix → effects…] ──► "ASR Mic" (mono, 48 kHz) ──► dictation app
+    hardware mic ──► [mono mix → effects…] ──► "ASR Mic" (mono, 48 or 16 kHz) ──► dictation app
          │
          └──► default input, untouched, for everything else
+
+ASR Mic's sample rate follows the ASR format preset (ASR_FORMATS, setting
+`asr_format`, v3.6): native 48 kHz, or the 16 kHz (8 kHz) mono a recogniser
+eats, so the dictation app gets its model's format with PipeWire's resampler
+doing the conversion. RNNoise and DeepFilterNet only run at 48 kHz, so a chain
+using them at another rate runs in two stages (see config_text).
 
 Where the effects come from (verified against PipeWire 1.6.2, 2026-10-27):
 
@@ -47,6 +53,32 @@ PLUGIN_DIR = DATA_DIR / "plugins"
 RUN_CONF = CONFIG_DIR / "asr-mic-chain.conf"     # what the supervisor last generated
 CAPTURE_NODE = f"{ASR_MIC_NODE}-capture"
 RATE = 48000                                     # RNNoise and DeepFilterNet both require it
+STAGE_NODE = f"{ASR_MIC_NODE}-stage"             # 48 kHz first stage, two-stage chains only
+OUT_CAPTURE_NODE = f"{ASR_MIC_NODE}-out-capture"  # second stage's capture of STAGE_NODE
+NEEDS_48K = ("rnnoise", "deepfilternet")
+
+# ASR format presets: the sample rate ASR Mic publishes, matched to what the
+# recogniser's model takes (ASR Mic is always mono). Rates from each model's own
+# card or docs, checked 2026-12-08. (key, label, rate, tooltip)
+ASR_FORMATS = [
+    ("native", "Native (48 kHz)", 48000,
+     "No conversion: the app or cloud service resamples. The default"),
+    ("parakeet", "NVIDIA Parakeet / Canary / NeMo (16 kHz)", 16000,
+     "Parakeet TDT and CTC, Canary, Nemotron streaming: 16 kHz mono (model cards)"),
+    ("whisper", "Whisper family (16 kHz)", 16000,
+     "whisper.cpp, faster-whisper, Distil-Whisper, OpenAI: 16 kHz mono (log-mel frontend)"),
+    ("moonshine", "Moonshine (16 kHz)", 16000, "Useful Sensors Moonshine: 16 kHz mono"),
+    ("vosk", "Vosk / Kaldi, sherpa-onnx (16 kHz)", 16000,
+     "Most Vosk models, Kaldi and k2/sherpa-onnx Zipformer models: 16 kHz mono"),
+    ("vosk-8k", "Telephony models (8 kHz)", 8000,
+     "Vosk and Kaldi models trained on 8 kHz telephone audio only; everything above 4 kHz is dropped"),
+    ("cloud", "Cloud speech APIs (16 kHz)", 16000,
+     "Deepgram, Google, Azure, AssemblyAI accept more, but recommend or use 16 kHz; sends a third of the data"),
+]
+
+
+def format_rate(key):
+    return next((f[2] for f in ASR_FORMATS if f[0] == key), RATE)
 
 FILTER_GRAPH_DIRS = [Path("/usr/lib/x86_64-linux-gnu/spa-0.2/filter-graph"),
                      Path("/usr/lib/spa-0.2/filter-graph"), Path("/usr/lib64/spa-0.2/filter-graph")]
@@ -409,9 +441,10 @@ def _db(x):
     return 10 ** (x / 20.0)
 
 
-def build_graph(effects, channels, input_mix=INPUT_MIX[0]):
-    """PipeWire filter.graph for a chain, mono out. Returns (graph, skipped)
-    where skipped lists effects left out because their backend is missing."""
+def build_graph(effects, channels, input_mix=INPUT_MIX[0], rate=RATE):
+    """PipeWire filter.graph for a chain at `rate`, mono out. Returns (graph, skipped)
+    where skipped lists effects left out because their backend is missing (or,
+    below 48 kHz, because they only run at 48 kHz)."""
     nodes, links, skipped = [], [], []
     channels = max(1, min(8, int(channels)))
     if input_mix == INPUT_MIX[1] or channels == 1:
@@ -428,7 +461,7 @@ def build_graph(effects, channels, input_mix=INPUT_MIX[0]):
         if entry.get("bypass") or kind not in EFFECTS:
             continue
         ready, _missing = backend_ready(EFFECTS[kind]["backend"])
-        if not ready:
+        if not ready or (kind in NEEDS_48K and rate != RATE):
             skipped.append(kind)
             continue
         n = f"e{i}"
@@ -442,19 +475,27 @@ def build_graph(effects, channels, input_mix=INPUT_MIX[0]):
         if kind in ("highpass", "lowpass"):
             label = "bq_highpass" if kind == "highpass" else "bq_lowpass"
             stages = 2 if s.get("steep", True) else 1
+            freq = float(s["frequency"])
+            if freq >= 0.45 * rate:
+                if kind == "lowpass":
+                    continue        # at or above Nyquist: the resampler already band-limits
+                freq = 0.45 * rate
             for k in range(stages):
                 # Two Butterworth-ish stages: Q 0.54 and 1.31 make a 4th-order Butterworth.
                 q = (0.5412, 1.3066)[k] if stages == 2 else 0.7071
                 add({"type": "builtin", "name": f"{n}_{k}", "label": label,
-                     "control": {"Freq": float(s["frequency"]), "Q": q}}, "In", "Out")
+                     "control": {"Freq": freq, "Q": q}}, "In", "Out")
         elif kind == "notch":
             base = float(s.get("frequency", 50))
             for k in range(int(s.get("harmonics", 3))):
+                if base * (k + 1) >= 0.45 * rate:
+                    break
                 add({"type": "builtin", "name": f"{n}_{k}", "label": "bq_notch",
                      "control": {"Freq": base * (k + 1), "Q": 30.0}}, "In", "Out")
         elif kind == "eq":
             add({"type": "builtin", "name": n, "label": "bq_peaking",
-                 "control": {"Freq": float(s["frequency"]), "Q": float(s["q"]), "Gain": float(s["gain"])}},
+                 "control": {"Freq": min(float(s["frequency"]), 0.45 * rate), "Q": float(s["q"]),
+                             "Gain": float(s["gain"])}},
                 "In", "Out")
         elif kind == "gate":
             # swh `gate`, keyed on the speech band so rumble and hiss don't
@@ -507,8 +548,29 @@ def build_graph(effects, channels, input_mix=INPUT_MIX[0]):
     return graph, skipped
 
 
-def config_text(device, effects, input_mix=INPUT_MIX[0]):
-    """A complete config for `pipewire -c`: one filter-chain module."""
+def _module(description, graph, capture, playback):
+    return {"name": "libpipewire-module-filter-chain",
+            "args": {"node.description": description, "media.name": description,
+                     "filter.graph": graph, "capture.props": capture, "playback.props": playback}}
+
+
+def needs_two_stages(effects, rate):
+    """A chain with RNNoise or DeepFilterNet (48 kHz only) published at another rate."""
+    return rate != RATE and any(
+        e["kind"] in NEEDS_48K and not e.get("bypass") and backend_ready(EFFECTS[e["kind"]]["backend"])[0]
+        for e in effects)
+
+
+def config_text(device, effects, input_mix=INPUT_MIX[0], rate=RATE):
+    """A complete config for `pipewire -c`: ASR Mic at `rate`, mono.
+
+    One filter-chain module normally. Filter-chain runs its capture and playback at
+    one rate, so a chain that needs 48 kHz (RNNoise, DeepFilterNet) published at
+    16 kHz runs as two: the chain at 48 kHz into an internal source (STAGE_NODE,
+    "ASR Mic (48 kHz stage)"), then a pass-through at `rate` that is ASR Mic. The
+    48→16 kHz conversion is PipeWire's own resampler, with its anti-alias filter.
+    The microphone-facing capture is CAPTURE_NODE in both layouts, so
+    core.recording_clients still traces ASR Mic back to the mic."""
     channels = max(1, min(8, device.channels))
     names = {"mono": "MONO", "front-left": "FL", "front-right": "FR", "front-center": "FC",
              "rear-left": "RL", "rear-right": "RR", "lfe": "LFE", "side-left": "SL", "side-right": "SR"}
@@ -516,34 +578,29 @@ def config_text(device, effects, input_mix=INPUT_MIX[0]):
         positions = [names.get(c, f"AUX{i}") for i, c in enumerate(device.channel_map)]
     else:
         positions = ["MONO"] if channels == 1 else (["FL", "FR"] + [f"AUX{i}" for i in range(2, channels)])[:channels]
-    graph, skipped = build_graph(effects, channels, input_mix)
-    module = {
-        "name": "libpipewire-module-filter-chain",
-        "args": {
-            "node.description": "ASR Mic",
-            "media.name": "ASR Mic",
-            "filter.graph": graph,
-            "capture.props": {
-                "node.name": CAPTURE_NODE,
-                "target.object": device.name,
-                "node.passive": True,
-                "node.dont-fallback": True,
-                "audio.rate": RATE,
-                "audio.channels": channels,
-                "audio.position": positions,
-            },
-            "playback.props": {
-                "node.name": ASR_MIC_NODE,
-                "node.description": "ASR Mic",
-                "media.class": "Audio/Source",
-                "audio.rate": RATE,
-                "audio.channels": 1,
-                "audio.position": ["MONO"],
-            },
-        },
-    }
+    rate = int(rate or RATE)
+    two = needs_two_stages(effects, rate)
+    chain_rate = RATE if two else rate
+    graph, skipped = build_graph(effects, channels, input_mix, chain_rate)
+    mic_capture = {"node.name": CAPTURE_NODE, "target.object": device.name, "node.passive": True,
+                   "node.dont-fallback": True, "audio.rate": chain_rate,
+                   "audio.channels": channels, "audio.position": positions}
+    asr_mic = {"node.name": ASR_MIC_NODE, "node.description": "ASR Mic", "media.class": "Audio/Source",
+               "audio.rate": rate, "audio.channels": 1, "audio.position": ["MONO"]}
+    if not two:
+        modules = [_module("ASR Mic", graph, mic_capture, asr_mic)]
+    else:
+        stage = {"node.name": STAGE_NODE, "node.description": "ASR Mic (48 kHz stage)",
+                 "media.class": "Audio/Source", "node.virtual": True,
+                 "audio.rate": RATE, "audio.channels": 1, "audio.position": ["MONO"]}
+        out_capture = {"node.name": OUT_CAPTURE_NODE, "target.object": STAGE_NODE, "node.passive": True,
+                       "node.dont-fallback": True, "audio.rate": rate,
+                       "audio.channels": 1, "audio.position": ["MONO"]}
+        passthrough, _ = build_graph([], 1, INPUT_MIX[0], rate)
+        modules = [_module("ASR Mic (48 kHz stage)", graph, mic_capture, stage),
+                   _module("ASR Mic", passthrough, out_capture, asr_mic)]
     text = "\n".join([
-        "# Generated by ASR Mic Tuner; rewritten whenever the chain or microphone changes.",
+        "# Generated by ASR Mic Tuner; rewritten whenever the chain, format or microphone changes.",
         'context.properties = { log.level = 0 }',
         "context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }",
         "context.modules = [",
@@ -551,7 +608,10 @@ def config_text(device, effects, input_mix=INPUT_MIX[0]):
         "  { name = libpipewire-module-protocol-native }",
         "  { name = libpipewire-module-client-node }",
         "  { name = libpipewire-module-adapter }",
-        "  " + json.dumps(module),
+        # Indented on purpose: PipeWire 1.6.2's config parser reports a one-line JSON
+        # object ending in "}}" as a "malformed object array" and drops every module
+        # after it (found 2026-12-08); multi-line JSON parses cleanly.
+        *(json.dumps(m, indent=2) for m in modules),
         "]",
         "",
     ])

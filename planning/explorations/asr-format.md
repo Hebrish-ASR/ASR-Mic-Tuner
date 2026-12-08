@@ -1,6 +1,8 @@
 # Sample format for local ASR
 
-Status: exploration, 2026-11-21.
+Status: exploration, 2026-11-21. Option 2 shipped in v3.6 (2026-12-08) as per-model
+presets, default off (`native`); see `docs/asr-mic.md`, "Match ASR model". The WER
+comparison below is still open.
 
 Note on terms: uncompressed microphone audio has no "bitrate" setting as such. What
 can be matched is **sample rate**, **channels** and **sample format** (bit depth).

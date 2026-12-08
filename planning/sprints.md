@@ -49,8 +49,8 @@ each mic file, merge on sync. See `docs/mic-identity.md`.
 
 - [ ] Fixed ASR Mic gain stage per binding, saved in the profile; slider in ASR Effects.
 - [ ] Quick tune sets hardware gain (peaks) then ASR Mic gain (speech loudness).
-- [ ] Setting "Match ASR format (16 kHz)" on the ASR Mic node; default off.
-- [ ] Verify with `pw-top` that the dictation app receives 16 kHz.
+- [x] Setting "Match ASR format" on the ASR Mic node, as per-model presets (`asr_format`, default `native`): v3.6, 2026-12-08, `docs/asr-mic.md`.
+- [ ] Verify with `pw-top` that the dictation app receives 16 kHz (source format confirmed with `pactl` and pw-record, 2026-12-08; not yet with Hebrish recording).
 
 Done when: raising ASR Mic gain changes what the dictation app hears and nothing else.
 

@@ -54,6 +54,7 @@ DEFAULT_SETTINGS = {
     "chain_bindings": {},                # "<device>:<port>" -> chain name (engine.py)
     "asr_mic_source": "",               # mic feeding ASR Mic; "" follows the default input
     "asr_mic_bypass": False,
+    "asr_format": "native",              # ASR Mic sample rate matched to the recogniser (engine.ASR_FORMATS)
     "noise_reduction": "off",           # quick denoiser over the chain: off, light, strong (engine.NOISE_MODES)
     "asr_autogain": True,               # slow analog auto gain while dictating (watch.py); on by default again since v3.1
     "asr_autogain_max_db": 30,          # analog ceiling; was 15 until v2.6, too low for laptop mics

@@ -348,7 +348,20 @@ def _asr_mic_status():
     info = asrmic.read_state()
     return {"state": asrmic.state(), "source": ASR_MIC_NODE,
             "noise_reduction": store.load_settings().get("noise_reduction", "off"),
+            "asr_format": store.load_settings().get("asr_format", "native"), "rate": info.get("rate"),
             "device": info.get("device_description"), "chain": info.get("chain")}
+
+
+def _set_format(key):
+    """--asr-format KEY: the rate ASR Mic publishes, matched to a recogniser (engine.ASR_FORMATS)."""
+    from . import asrmic, engine, store
+    settings = store.load_settings()
+    settings["asr_format"] = key
+    store.save_settings(settings)
+    spec = next(f for f in engine.ASR_FORMATS if f[0] == key)
+    print(json.dumps({"ok": True, "asr_format": key, "label": spec[1], "rate": spec[2], "channels": 1,
+                      "asr_mic": asrmic.state()}))
+    return 0
 
 
 def _chains_json():
@@ -482,7 +495,10 @@ def main(argv=None):
                     help="bind a saved chain or template (or 'default') to --device on its port, "
                          "turn ASR Mic on; JSON")
     am.add_argument("--save-as", metavar="NEWNAME", help="with --bind-chain: save a copy under this name first")
-    from .engine import NOISE_MODES
+    from .engine import ASR_FORMATS, NOISE_MODES
+    am.add_argument("--asr-format", choices=[f[0] for f in ASR_FORMATS],
+                    help="match ASR Mic's sample rate to a recogniser (" +
+                         ", ".join(f"{f[0]} = {f[2] // 1000} kHz" for f in ASR_FORMATS) + "), mono; JSON")
     am.add_argument("--use-in-hebrish", action="store_true",
                     help="make Hebrish dictate from ASR Mic (runs `hebrish --use-asr-mic`, Hebrish desktop 1.053+)")
     am.add_argument("--noise", choices=[m[0] for m in NOISE_MODES],
@@ -572,6 +588,8 @@ def main(argv=None):
         if args.asr_mic_on and args.asr_mic_off:
             parser.error("--asr-mic-on and --asr-mic-off together")
         return _asr_mic_switch(args.asr_mic_on, args.noise)
+    if args.asr_format:
+        return _set_format(args.asr_format)
     if args.chains:
         print(json.dumps(_chains_json(), indent=2))
         return 0

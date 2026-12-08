@@ -29,6 +29,11 @@ memory they are `settings["chain_bindings"][<mic key>][<port>]` (`engine.bound_c
 | Voice activity gate | RNNoise with `VAD Threshold (%)` > 0 (with a caution: see `docs/asr-mic.md`) | download |
 | DeepFilterNet | `libdeep_filter_ladspa.so`, label `deep_filter_mono`, `Attenuation Limit (dB)` | download |
 
+At a *Match ASR model* rate below 48 kHz (v3.6, `docs/asr-mic.md`): RNNoise and
+DeepFilterNet run in a 48 kHz first stage; the other effects run at the target rate,
+with filter frequencies kept below 0.45 × rate (a low-pass at 8 kHz is dropped at 16 kHz,
+where the resampler already cuts there).
+
 ## Quick noise reduction
 
 The **Noise reduction** switch (tray menu, or ASR Effects → ASR Mic) lays a denoiser

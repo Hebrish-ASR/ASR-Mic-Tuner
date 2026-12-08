@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 )
 
 from . import asrmic, engine
-from .engine import EFFECTS, INPUT_MIX, LIBRARY, NOISE_MODES, PLUGINS, TEMPLATES, VAD_CAUTION
+from .engine import ASR_FORMATS, EFFECTS, INPUT_MIX, LIBRARY, NOISE_MODES, PLUGINS, TEMPLATES, VAD_CAUTION
 from .pages import _item, _table
 from .qtutil import esc, run_async, wrap_label
 
@@ -31,7 +31,7 @@ class EffectsPage(QWidget):
         root = QVBoxLayout(self)
         root.addWidget(wrap_label(
             "<small>Input-side clean-up for dictation, run inside PipeWire. The result is a separate input, "
-            "<b>ASR Mic</b> (mono, 48 kHz); your raw microphone stays the default and is never altered. "
+            "<b>ASR Mic</b> (mono, at the rate your ASR model takes); your raw microphone stays the default and is never altered. "
             "Set the analog gain first (Monitor or Measure tab): no effect can repair a clipped or buried "
             "signal.</small>"))
 
@@ -64,6 +64,18 @@ class EffectsPage(QWidget):
         arow.addWidget(self.noise)
         arow.addStretch(1)
         al.addLayout(arow)
+        frow = QHBoxLayout()
+        frow.addWidget(QLabel("Match ASR model"))
+        self.fmt = QComboBox()
+        for key, label, _rate, tip in ASR_FORMATS:
+            self.fmt.addItem(label, key)
+            self.fmt.setItemData(self.fmt.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
+        self.fmt.setToolTip("The format ASR Mic publishes, matched to what your recogniser's model takes "
+                            "(always mono). PipeWire's resampler does the conversion, so the app gets "
+                            "its model's rate directly. Also in the tray menu.")
+        self.fmt.activated.connect(self._fmt_chosen)
+        frow.addWidget(self.fmt, 1)
+        al.addLayout(frow)
         srow = QHBoxLayout()
         srow.addWidget(QLabel("Fed by"))
         self.source = QComboBox()
@@ -303,6 +315,7 @@ class EffectsPage(QWidget):
         text = f"<span style='color:{colour}'>{esc(st.capitalize())}</span>"
         mode = self.s.settings.get("noise_reduction", "off")
         self.noise.setCurrentIndex(max(0, self.noise.findData(mode)))
+        self.fmt.setCurrentIndex(max(0, self.fmt.findData(self.s.settings.get("asr_format", "native"))))
         info = asrmic.read_state()
         if on and info.get("device"):
             chain = info.get("chain")
@@ -312,6 +325,9 @@ class EffectsPage(QWidget):
             noise = next((m[1] for m in NOISE_MODES if m[0] == info.get("noise_reduction")), None)
             if noise and info.get("noise_reduction") != "off" and not info.get("bypass"):
                 text += f" · noise reduction <b>{esc(noise)}</b>"
+            if info.get("rate"):
+                text += f" · mono <b>{info['rate'] // 1000} kHz</b>" + (
+                    " (denoiser at 48 kHz, then resampled)" if info.get("two_stage") else "")
             if info.get("skipped"):
                 text += (" · <span style='color:#d43333'>skipped, plugin missing: "
                          f"{esc(', '.join(EFFECTS[k]['name'] for k in info['skipped'] if k in EFFECTS))}</span>")
@@ -337,6 +353,12 @@ class EffectsPage(QWidget):
         self.s.settings["noise_reduction"] = self.noise.currentData()
         self.s.save_settings()
         self.s.status.emit(f"ASR Mic noise reduction: {self.noise.currentText()}.")
+        QTimer.singleShot(4000, self._asr_mic_status)
+
+    def _fmt_chosen(self, _i):
+        self.s.settings["asr_format"] = self.fmt.currentData()
+        self.s.save_settings()
+        self.s.status.emit(f"ASR Mic format: {self.fmt.currentText()}. Restart dictation in your app to pick it up.")
         QTimer.singleShot(4000, self._asr_mic_status)
 
     def _source_chosen(self, _i):

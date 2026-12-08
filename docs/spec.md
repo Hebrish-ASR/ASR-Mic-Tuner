@@ -394,7 +394,7 @@ and user unit), `fxpage.py` (the tab). Reference: `docs/effects.md`.
   `pipewire -c <that file>` process running, and restarts it when the text
   changes. The capture side is passive and targets the mic with
   `node.dont-fallback`. The output is "ASR Mic" (`asr-mic-tuner.asr-mic`),
-  mono, 48 kHz.
+  mono, 48 kHz, or the rate chosen under Match ASR model (v3.6, `docs/asr-mic.md`).
 - **Effects and where they come from.** High-pass, low-pass, hum notch and EQ
   are PipeWire builtin biquads. Mono fold is the builtin `mixer`. Auto gain is
   PipeWire's `ebur128` plugin: gated loudness over N s → `lufs2gain` → `clamp`

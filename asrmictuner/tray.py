@@ -334,6 +334,17 @@ class TrayController(QObject):
             act.triggered.connect(lambda _c=False, key=key: self._set_noise(key))
             group.addAction(act)
             self.noise_actions[key] = act
+        fmt = self.menu.addMenu(QIcon.fromTheme("audio-input-microphone"), "Match ASR model")
+        fmt.setToolTipsVisible(True)
+        group = QActionGroup(fmt)
+        self.fmt_actions = {}
+        for key, label, _rate, tip in engine.ASR_FORMATS:
+            act = fmt.addAction(label)
+            act.setCheckable(True)
+            act.setToolTip(tip)
+            act.triggered.connect(lambda _c=False, key=key: self._set_format(key))
+            group.addAction(act)
+            self.fmt_actions[key] = act
         self.menu.addSeparator()
         styles = self.menu.addMenu("Icon style")
         group = QActionGroup(styles)
@@ -379,10 +390,22 @@ class TrayController(QObject):
         mode = self.s.settings.get("noise_reduction", "off")
         for key, act in self.noise_actions.items():
             act.setChecked(key == mode)
+        fmt = self.s.settings.get("asr_format", "native")
+        for key, act in self.fmt_actions.items():
+            act.setChecked(key == fmt)
 
     def _set_setting(self, key, on):
         self.s.settings[key] = on
         self.s.save_settings()
+
+    def _set_format(self, key):
+        self._set_setting("asr_format", key)
+        label = next(f[1] for f in engine.ASR_FORMATS if f[0] == key)
+        if not asrmic.enabled():
+            text = "The format applies to ASR Mic, which is off. Turn it on in ASR Effects."
+        else:
+            text = f"ASR Mic now publishes {label}, mono. Restart dictation in your app to pick it up."
+        self.icon.showMessage("Match ASR model", text, QSystemTrayIcon.MessageIcon.Information, 4000)
 
     def _set_noise(self, key):
         self._set_setting("noise_reduction", key)

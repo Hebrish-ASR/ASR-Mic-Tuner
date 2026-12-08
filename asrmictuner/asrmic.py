@@ -162,7 +162,9 @@ def serve():
     while True:
         settings = load_settings()
         device, name, effects, mix = plan(settings)
-        text, skipped = engine.config_text(device, effects, mix) if device else (None, [])
+        fmt = settings.get("asr_format", "native")
+        rate = engine.format_rate(fmt)
+        text, skipped = engine.config_text(device, effects, mix, rate) if device else (None, [])
         if text != last or (proc is not None and proc.poll() is not None):
             if proc is not None and proc.poll() is None:
                 proc.terminate()
@@ -181,6 +183,8 @@ def serve():
                 "device_description": device.description if device else None,
                 "chain": name, "bypass": bool(settings.get("asr_mic_bypass")),
                 "noise_reduction": settings.get("noise_reduction", "off"),
+                "asr_format": fmt, "rate": rate,
+                "two_stage": bool(device) and engine.needs_two_stages(effects, rate),
                 "skipped": skipped, "updated": time.strftime("%Y-%m-%dT%H:%M:%S"),
             }, indent=2) + "\n")
         time.sleep(POLL_S)

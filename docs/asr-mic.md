@@ -6,7 +6,7 @@ dictation or transcription app at "ASR Mic". Calls, recorders and everything els
 keep getting the raw signal.
 
 ```
-hardware mic ──► [mono fold → high-pass → … → limiter] ──► ASR Mic (mono, 48 kHz) ──► dictation app
+hardware mic ──► [mono fold → high-pass → … → limiter] ──► ASR Mic (mono, 48 or 16 kHz) ──► dictation app
      │
      └──► default input: calls, recorders, everything else (raw, unprocessed)
 ```
@@ -81,10 +81,66 @@ tray's next save of any setting overwrote outside changes.
   records from ASR Mic. With `dont-fallback`, an unplugged mic never turns into
   another mic.
 - Output node `asr-mic-tuner.asr-mic`, "ASR Mic": `media.class=Audio/Source`, mono,
-  48 kHz (RNNoise and DeepFilterNet both require 48 kHz).
+  at the rate of the **Match ASR model** preset (48 kHz by default; see below).
 - The supervisor writes what it is running to
   `~/.config/asr-mic-tuner/asr-mic-state.json`: the device, the chain, the bypass
   state, and any effects skipped because a plugin is missing. The tab shows this.
+
+## Match ASR model: format matched to the recogniser (v3.6, 2026-12-08)
+
+ASR Mic is always mono (the mono fold is always the first step). Its **sample rate**
+follows the preset chosen under ASR Effects → *Match ASR model*, the tray's *Match ASR
+model* menu, or `asr-mic-tuner --asr-format KEY` (JSON out). Setting `asr_format`,
+default `native`; `--asr-mic-status` reports `asr_format` and `rate`.
+
+| Key | Label | Rate | For |
+|---|---|---|---|
+| `native` | Native (48 kHz) | 48000 | no conversion; the app resamples (the default) |
+| `parakeet` | NVIDIA Parakeet / Canary / NeMo | 16000 | Parakeet TDT/CTC, Canary, Nemotron streaming (model cards: 16 kHz mono) |
+| `whisper` | Whisper family | 16000 | whisper.cpp, faster-whisper, Distil-Whisper, OpenAI |
+| `moonshine` | Moonshine | 16000 | Useful Sensors Moonshine |
+| `vosk` | Vosk / Kaldi, sherpa-onnx | 16000 | most Vosk models, Kaldi, k2/sherpa-onnx Zipformer |
+| `vosk-8k` | Telephony models | 8000 | Vosk/Kaldi models trained on 8 kHz phone audio only |
+| `cloud` | Cloud speech APIs | 16000 | Deepgram, Google, Azure, AssemblyAI (accept more, recommend 16 kHz) |
+
+Most presets are the same 16 kHz mono; they are listed by model so the choice is
+"what am I dictating into", not a number. Bit depth is not set: the graph is float32
+and each app picks its sample format at negotiation (s16 already has far more dynamic
+range than speech needs). In data terms, a 48 kHz 24-bit stereo mic is about 2.3 Mbit/s;
+ASR Mic at 16 kHz mono is a sixth of the samples.
+
+**Why it helps:** the source advertises the model's format (`pactl list sources short`
+shows `float32le 1ch 16000Hz`), so an app that opens it at its native format gets
+exactly what the model eats, converted by PipeWire's resampler with a proper anti-alias
+filter, instead of 48 kHz it must resample itself (some apps decimate naively). Whether
+it changes WER for a given app is still to be measured (`planning/explorations/asr-format.md`).
+Apps that ask for a fixed rate keep getting it; PipeWire converts.
+
+**How it is built** (`engine.config_text`): PipeWire's filter-chain forces its capture
+and playback to one rate (it warns and takes the higher if they differ, PipeWire 1.6.2
+`module-filter-chain.c`), so:
+
+- **One stage** when the chain has no RNNoise or DeepFilterNet: the whole chain runs at
+  the target rate. The capture side's resampler does 48 → 16 kHz before the effects.
+- **Two stages** when it does (the default chain has RNNoise): the chain at 48 kHz into an
+  internal source `asr-mic-tuner.asr-mic-stage` ("ASR Mic (48 kHz stage)", `node.virtual`),
+  then a pass-through filter-chain at the target rate (capture `asr-mic-tuner.asr-mic-out-capture`,
+  passive) that is ASR Mic. Both run in the same `pipewire -c` process. The mic-facing
+  capture is `asr-mic-tuner.asr-mic-capture` in both layouts, so recorder attribution
+  (`core.recording_clients`) is unchanged. The state file adds `asr_format`, `rate`, `two_stage`.
+- Filters are kept below Nyquist at the chain's rate: a low-pass at or above 0.45 × rate is
+  dropped (the resampler already band-limits), a high-pass, EQ band or hum-notch harmonic is
+  clamped or cut there (8 kHz preset: 3.6 kHz).
+
+Tested 2026-12-08 on PipeWire 1.6.2, with a USB headset mic, on scratch node names:
+`native` 48 kHz, one stage at 16 kHz ("Simple clean-up") and two stages at 16 kHz
+("Dictation standard, low CPU", RNNoise) all load; the 16 kHz outputs carry audio
+and have nothing above 8 kHz (9–15 kHz band −54 to −58 dB vs +0.8 dB raw, read back at 48 kHz).
+
+**Config-parser trap (found 2026-12-08):** PipeWire 1.6.2's config parser reports a
+one-line JSON object containing `}}` as a "malformed object array" (visible only with
+`PIPEWIRE_DEBUG=3`) and drops every module after it. Single-stage configs worked only
+because the filter-chain was the last module. Modules are now written as indented JSON.
 
 ## Turning it off for a while
 
