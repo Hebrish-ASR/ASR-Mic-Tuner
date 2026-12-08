@@ -36,9 +36,10 @@ be rolled back to instantly, and turn on a virtual mic with a sane default chain
 3. **Virtual microphone (ASR Mic).** States in words whether ASR Mic is on and which
    chain is bound to this mic, or that none is (passthrough). The button binds
    `default_chain()` to the mic and port and turns ASR Mic on if it was off.
-   `default_chain()` picks the first of "Dictation standard, low CPU" (high-pass,
-   RNNoise, auto gain, limiter), "Simple clean-up", "Level only", "None" whose plugins
-   are all present (`engine.backend_ready`).
+   `default_chain()` picks the first of "Dictation clean" (high-pass, auto gain, limiter;
+   no noise reduction, v3.7, 2026-12-08), "Level only", "None" whose plugins are all
+   present (`engine.backend_ready`). Up to v3.6 the default was "Dictation standard, low
+   CPU" (with RNNoise).
    While ASR Mic is on and Hebrish is installed, **Use in Hebrish** (v3.5) makes Hebrish
    dictate from it (`asrmic.use_in_hebrish()`, which runs `hebrish --use-asr-mic`;
    docs/asr-mic.md, "Using it with Hebrish").
@@ -68,8 +69,8 @@ default) keeps working. A pre-v3.4 location without " · " loads whole into Loca
 ## Default chain for every mic (v3.4, 2026-11-30)
 
 A mic with no chain bound no longer runs ASR Mic untouched: `engine.effective_chain`
-falls back to `engine.default_chain()` (first runnable of "Dictation standard, low CPU",
-"Simple clean-up", "Level only", "None"), and the ASR Mic supervisor (`asrmic.plan`)
+falls back to `engine.default_chain()` (first runnable of "Dictation clean",
+"Level only", "None"; before v3.7 it started with "Dictation standard, low CPU"), and the ASR Mic supervisor (`asrmic.plan`)
 runs it from the template without saving anything. Binding a chain (Set up's "Keep this
 clean-up", ASR Effects, or `--bind-chain`) makes it the mic's own; binding "None" opts
 out. Takes effect once the installed supervisor (`asr-mic-tuner --asr-mic`, a user unit)

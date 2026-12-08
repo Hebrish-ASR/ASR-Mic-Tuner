@@ -264,6 +264,9 @@ LIBRARY.insert(next(i for i, item in enumerate(LIBRARY) if item[1] == "rnnoise")
 INPUT_MIX = ["Mix all channels", "Left channel only", "Right channel only"]
 
 TEMPLATES = [
+    ("Dictation clean", "High-pass, auto gain, limiter: no noise reduction. The default (v3.7): denoisers "
+     "often cost accuracy in a normal room; add one with the Noise reduction switch when it is loud.",
+     [("highpass", {}), ("autogain", {}), ("limiter", {})]),
     ("Dictation standard", "High-pass, DeepFilterNet, auto gain, limiter. Best on a desktop CPU.",
      [("highpass", {}), ("deepfilternet", {}), ("autogain", {}), ("limiter", {})]),
     ("Dictation standard, low CPU", "The same chain on RNNoise: for laptops.",
@@ -391,7 +394,10 @@ def bound_chain(settings, device):
 
 # A mic with no chain bound gets the default (v3.4): the first of these templates
 # whose plugins are all present on this machine. Bind "None" to opt out.
-DEFAULT_CHAINS = ("Dictation standard, low CPU", "Simple clean-up", "Level only", "None")
+# No denoiser by default (Daniel, 2026-12-08): neural denoisers often cost accuracy in a normal
+# room; the Noise reduction switch adds one when it is loud. Evidence to come from
+# Hebrish-ASR/ASR-Input-Chain-Benchmark.
+DEFAULT_CHAINS = ("Dictation clean", "Level only", "None")
 
 
 def default_chain():

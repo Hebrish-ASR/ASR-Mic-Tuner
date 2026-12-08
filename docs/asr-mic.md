@@ -122,7 +122,7 @@ and playback to one rate (it warns and takes the higher if they differ, PipeWire
 
 - **One stage** when the chain has no RNNoise or DeepFilterNet: the whole chain runs at
   the target rate. The capture side's resampler does 48 → 16 kHz before the effects.
-- **Two stages** when it does (the default chain has RNNoise): the chain at 48 kHz into an
+- **Two stages** when it does (e.g. "Dictation standard, low CPU" with RNNoise): the chain at 48 kHz into an
   internal source `asr-mic-tuner.asr-mic-stage` ("ASR Mic (48 kHz stage)", `node.virtual`),
   then a pass-through filter-chain at the target rate (capture `asr-mic-tuner.asr-mic-out-capture`,
   passive) that is ASR Mic. Both run in the same `pipewire -c` process. The mic-facing
